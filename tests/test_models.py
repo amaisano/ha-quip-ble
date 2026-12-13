@@ -237,6 +237,13 @@ class TestSyncMerge(unittest.TestCase):
         self.assertIsNone(values["last_session_duration"])
         self.assertNotIn("duration_seconds", last_session_attributes(QuipState()))
 
+    def test_undated_last_run_leaves_duration_empty(self) -> None:
+        state = QuipState()
+        sync(state, [run(1, 500, 121)])
+        values = sensor_values(state, today=date(2026, 12, 9), rssi=None)
+        self.assertIsNone(values[KEY_LAST_SESSION])
+        self.assertIsNone(values["last_session_duration"])
+
 
 class TestAdvert(unittest.TestCase):
     def test_decode_and_title(self) -> None:

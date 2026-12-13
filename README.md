@@ -186,9 +186,9 @@ response_variable: brushing
 
 ## toothbrush-card
 
-[mtheli/toothbrush-card](https://github.com/mtheli/toothbrush-card) does not list `quip_ble` today. Its editor only offers devices from the integrations in its `SUPPORTED_INTEGRATIONS` table, and it binds to a live brushing-state entity, which this brush does not broadcast. Using the card needs a change in the card.
+[mtheli/toothbrush-card](https://github.com/mtheli/toothbrush-card) supports `quip_ble` starting in `v0.41.0-beta.3` (including the week view via `quip_ble.get_sessions`).
 
-The entities follow the card's documented contract so that change can be small:
+The entities follow the card's documented contract:
 
 | Card reading | Entity here | How the card finds it |
 |---|---|---|

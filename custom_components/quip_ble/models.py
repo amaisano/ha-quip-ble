@@ -382,12 +382,13 @@ def sensor_values(
 ) -> dict[str, Any]:
     """Return every entity value for the current state and local day."""
     run = state.last_run
+    last_start = utc_datetime(run["start_timestamp"]) if run else None
     sessions_today, qualifying_today = state.day_counts(today)
     values: dict[str, Any] = {
         KEY_BATTERY: state.battery_percent,
         KEY_MOTOR_ACTIVATIONS: state.activations,
-        KEY_LAST_SESSION: utc_datetime(run["start_timestamp"]) if run else None,
-        KEY_LAST_SESSION_DURATION: run["duration_seconds"] if run else None,
+        KEY_LAST_SESSION: last_start,
+        KEY_LAST_SESSION_DURATION: run["duration_seconds"] if last_start is not None else None,
         KEY_PRESSURE_OR_IDLE: run["pressure_or_idle_seconds"] if run else None,
         KEY_INTENSITY: state.intensity
         if state.intensity is not None
