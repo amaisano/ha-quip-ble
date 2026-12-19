@@ -5,7 +5,7 @@ A Home Assistant custom integration for the quip Rev Smart toothbrush over local
 Built by Ciarán Trevino ([@ciaran-png](https://github.com/ciaran-png)).
 
 <!-- ha-marketplace:exclude-start -->
-[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=ciaran-png&repository=ha-quip-ble&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ciaran-png&repository=ha-quip-ble&category=integration)
 [![Open your Home Assistant instance and start setting up quip.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=quip_ble)
 <!-- ha-marketplace:exclude-end -->
 
