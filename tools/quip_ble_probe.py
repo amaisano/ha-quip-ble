@@ -5,7 +5,7 @@ Usage:
     python3 tools/quip_ble_probe.py scan [--duration 90] [--filter quip] [--out]
     python3 tools/quip_ble_probe.py gatt <ADDRESS_OR_MAC> [--listen 60]
     python3 tools/quip_ble_probe.py sync [--wait 60] [--since 0] [--max-runs 2] [--trace]
-    python3 tools/quip_ble_probe.py capture-window [--pre-wait 180] [--post-scan 45] [--max-runs 2] [--scrub-out .local-scrubbed-wake.jsonl]
+    python3 tools/quip_ble_probe.py capture-window [--pre-wait 180] [--post-scan 45] [--max-runs 2] [--scrub-out .local-wake-scrubbed.jsonl]
 """
 
 from __future__ import annotations
