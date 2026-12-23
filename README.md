@@ -228,6 +228,7 @@ The probe's capture files can hold real addresses. Git ignores every `.local-*` 
 
 ## Repository layout
 
+- `CHANGELOG.md`: what changed in each release.
 - `custom_components/quip_ble/`: the integration. `parser.py` and `gatt.py` hold the protocol; `models.py` holds the history, coverage and streak logic; `coordinator.py` holds the advert listener and sync; `services.py` holds the `get_sessions` action.
 - `docs/01-PRE-ARRIVAL-RECON.md`: FCC filings and the capture plan used before the brush arrived.
 - `docs/02-PROTOCOL-SPEC.md`: the verified protocol.
