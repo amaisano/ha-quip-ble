@@ -218,12 +218,21 @@ python -m unittest discover -s tests -p "test_*.py" -v
 
 `tools/quip_ble_probe.py` is a command line scanner and sync tool built on bleak. Its `gatt` command reads every readable characteristic and prints what it finds, including addresses. Do not paste its output into public issues.
 
+`scripts/audit_no_secrets.py` checks every file for hardware addresses, brush IDs, home paths, host names and image metadata. The tests run it, and so does CI. Before you publish a change, run it once more with your own values (the brush's address, your network names), one per line, in a file kept outside the repository:
+
+```
+python scripts/audit_no_secrets.py --private-values ../my-private-values.txt
+```
+
+The probe's capture files can hold real addresses. Git ignores every `.local-*` name. The audit skips the probe's default file names and `.local-brush.json`, and fails on any other capture file, so keep those outside the repository.
+
 ## Repository layout
 
 - `custom_components/quip_ble/`: the integration. `parser.py` and `gatt.py` hold the protocol; `models.py` holds the history, coverage and streak logic; `coordinator.py` holds the advert listener and sync; `services.py` holds the `get_sessions` action.
 - `docs/01-PRE-ARRIVAL-RECON.md`: FCC filings and the capture plan used before the brush arrived.
 - `docs/02-PROTOCOL-SPEC.md`: the verified protocol.
 - `docs/03-INTEGRATION-DESIGN.md`: how the integration decides when and what to sync.
+- `scripts/audit_no_secrets.py`: the privacy audit that the tests and CI run.
 - `tests/`: unit tests.
 - `tools/quip_ble_probe.py`: scanner and sync tool.
 
