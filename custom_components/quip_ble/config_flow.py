@@ -35,7 +35,7 @@ from .const import (
     MIN_INTERVAL_LOWER_SECONDS,
     MIN_INTERVAL_UPPER_SECONDS,
 )
-from .models import brush_title, decode_manufacturer_data, hw_model_hex
+from .models import brush_title, decode_manufacturer_data, hw_model_id
 
 try:  # Home Assistant 2026.11 ships probatio, a drop-in for voluptuous.
     import probatio as vol
@@ -47,7 +47,7 @@ def _title(info: BluetoothServiceInfoBleak) -> str | None:
     adv = decode_manufacturer_data(info.manufacturer_data)
     if adv is None:
         return None
-    return brush_title(adv, hw_model_hex(info.manufacturer_data))
+    return brush_title(adv, hw_model_id(info.manufacturer_data, adv))
 
 
 class QuipConfigFlow(ConfigFlow, domain=DOMAIN):

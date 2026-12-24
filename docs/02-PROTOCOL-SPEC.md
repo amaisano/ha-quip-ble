@@ -73,3 +73,22 @@ Across 6 captured hardware runs (`30 s` to `121 s`), offsets `13, 14, 18, 20, 24
 | `46` | `uint8` | `quadrant_pulses` | `1` (enabled) |
 | `47` | `uint8` | `battery_percent` | `40`..`48`% |
 | `48` | `uint8` | `stop_reason` | `0` = 2:00 auto-shutoff; `1`/`2` = manual button stop |
+
+---
+
+## 5. Passive Payload of the Older quip Smart Brush (`18` Bytes)
+
+The older quip Smart brush (Nordic nRF52, firmware 1.x; quip calls this hardware "astor") advertises under the same company ID (`0x07F8`) with the same length and a different layout. Observed on two brushes.
+
+Layout: `00 00 | brush_uuid (8) | constant (6) | total_runs (2)`
+
+| Byte(s) | Field | Description |
+|---|---|---|
+| `0..1` | `header` | `00 00` |
+| `2..9` | `brush_uuid` | 8-byte brush ID, the same offsets as section 2 |
+| `10..15` | | Constant for a brush. Meaning not verified |
+| `16..17` | `total_runs` | `uint16_be` lifetime session count. It rose by one with each session |
+
+There is no battery level or firmware version. Read with the section 2 layout, byte `16` looks like a battery percent: a count of 330 shows as 1%.
+
+The two layouts are told apart by the `00 00` header and by bytes `7..9`, which hold a known hardware tuple only on the Rev Smart.

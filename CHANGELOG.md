@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The older quip Smart brush (Nordic nRF52, firmware 1.x) is recognized. It gets two entities, Sessions stored on brush and Signal strength, and is never connected to. Earlier releases read its adverts as Rev Smart ones and showed a made-up battery level, activation count and firmware. Those values and the entities this brush can't fill are removed the first time it is heard after the update.
 - README: the install steps start with a search for quip Smart Toothbrush in the Marketplace, now that the catalog lists it. Both Marketplace buttons use the same link.
 
 ## 0.3.1, 2026-12-12

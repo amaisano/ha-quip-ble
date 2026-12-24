@@ -23,7 +23,8 @@ Verified on that brush (docs/02):
 
 Not verified:
 
-- Other quip models (quip Ultra, Smart Sonic, the older Smart Motor). They may not advertise this payload.
+- Other quip models (quip Ultra, Smart Sonic). They may not advertise this payload.
+- Anything but the advert on the older quip Smart brush. See "Older quip Smart brush".
 - Syncing through Home Assistant's own local Bluetooth adapter on its own. Syncs have succeeded with a local adapter and proxies in range, but that path was not isolated.
 - Fetching more than 2 runs in one request. The integration asks for 2 runs at a time, the only size captured.
 - How many runs the brush keeps in memory, and what it does when that fills. If the status reply shows a newer run but no new index, the newest 4 runs are read again.
@@ -31,6 +32,12 @@ Not verified:
 - Whether the advertising address on Linux equals the MAC in the advert. Entries are keyed by the brush ID from the advert, and the stored address follows the latest advert, so a change should be harmless.
 - Whether turning the brush on and off without brushing raises the motor counter.
 - Run times recorded before the brush clock was ever set. Runs with a time before 2020 are kept but left out of the daily counts and the streak.
+
+## Older quip Smart brush
+
+The older quip Smart brush (Nordic nRF52, firmware 1.x) sends a different advert under the same company ID (docs/02 section 5). The layout was worked out from two brushes. It carries a lifetime session count but no battery level or firmware version, so this brush gets only two entities: Sessions stored on brush, and Signal strength (disabled by default). The integration never connects to it, so there is no sync, session detail or Sync now button.
+
+The model is known once the brush is first heard. The entry then reloads once and drops the entities that don't apply.
 
 ## How it works
 
@@ -229,7 +236,7 @@ The probe's capture files can hold real addresses. Git ignores every `.local-*` 
 ## Repository layout
 
 - `CHANGELOG.md`: what changed in each release.
-- `custom_components/quip_ble/`: the integration. `parser.py` and `gatt.py` hold the protocol; `models.py` holds the history, coverage and streak logic; `coordinator.py` holds the advert listener and sync; `services.py` holds the `get_sessions` action.
+- `custom_components/quip_ble/`: the integration. `parser.py` and `gatt.py` hold the protocol; `astor.py` reads the older brush's advert; `models.py` holds the history, coverage and streak logic; `coordinator.py` holds the advert listener and sync; `services.py` holds the `get_sessions` action.
 - `docs/01-PRE-ARRIVAL-RECON.md`: FCC filings and the capture plan used before the brush arrived.
 - `docs/02-PROTOCOL-SPEC.md`: the verified protocol.
 - `docs/03-INTEGRATION-DESIGN.md`: how the integration decides when and what to sync.

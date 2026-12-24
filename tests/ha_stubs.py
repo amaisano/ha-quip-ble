@@ -328,6 +328,7 @@ class RegistryEntry:
     entity_id: str
     platform: str
     config_entry_id: str | None = None
+    unique_id: str = ""
 
 
 class FakeEntityRegistry:
@@ -337,8 +338,19 @@ class FakeEntityRegistry:
     def async_get(self, entity_id: str) -> RegistryEntry | None:
         return self.entities.get(entity_id)
 
-    def add(self, entity_id: str, platform: str, config_entry_id: str | None) -> None:
-        self.entities[entity_id] = RegistryEntry(entity_id, platform, config_entry_id)
+    def add(
+        self, entity_id: str, platform: str, config_entry_id: str | None, unique_id: str = ""
+    ) -> None:
+        self.entities[entity_id] = RegistryEntry(entity_id, platform, config_entry_id, unique_id)
+
+    def async_remove(self, entity_id: str) -> None:
+        del self.entities[entity_id]
+
+
+def async_entries_for_config_entry(
+    registry: FakeEntityRegistry, config_entry_id: str
+) -> list[RegistryEntry]:
+    return [e for e in registry.entities.values() if e.config_entry_id == config_entry_id]
 
 
 def entity_registry_async_get(hass: Any) -> FakeEntityRegistry:
@@ -672,7 +684,11 @@ def install() -> None:
         async_get=device_registry_async_get,
     )
     _module("homeassistant.helpers.entity", Entity=Entity, EntityDescription=EntityDescription)
-    _module("homeassistant.helpers.entity_registry", async_get=entity_registry_async_get)
+    _module(
+        "homeassistant.helpers.entity_registry",
+        async_get=entity_registry_async_get,
+        async_entries_for_config_entry=async_entries_for_config_entry,
+    )
     _module(
         "homeassistant.helpers.config_validation",
         string=cv_string,
@@ -759,6 +775,10 @@ class FakeConfigEntries:
     def __init__(self, entries: list[ConfigEntry] | None = None) -> None:
         self.entries = list(entries or [])
         self.forwarded: list[tuple[Any, list]] = []
+        self.reloads: list[str] = []
+
+    def async_schedule_reload(self, entry_id: str) -> None:
+        self.reloads.append(entry_id)
 
     def async_entries(self, domain: str | None = None) -> list[ConfigEntry]:
         return list(self.entries)

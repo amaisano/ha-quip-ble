@@ -22,8 +22,8 @@ from tests.common import BRUSH_ADDRESS, BRUSH_UUID, TS_RUN1, TS_RUN2, FakeBrush,
 DOMAIN = "quip_ble"
 
 
-def info(activations=3, battery=47, connectable=True):
-    md = mfg(activations, battery)
+def info(activations=3, battery=47, connectable=True, raw=None):
+    md = {0x07F8: raw} if raw else mfg(activations, battery)
     uuids = ["0000fd8d-0000-1000-8000-00805f9b34fb"]
     return BluetoothServiceInfoBleak(
         name="nimble", address=BRUSH_ADDRESS, rssi=-62, manufacturer_data=md, service_data={},
@@ -147,4 +147,33 @@ async def test_identical_payload_still_starts_armed_sync(hass, bt):
         await settle(hass)
         assert len(clients) == 1 and clients[0].disconnects == 1
         assert coordinator.state.sync_pending is False
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_older_smart_brush_reloads_to_two_sensors(hass, bt, hass_storage):
+    """The first advert identifies the model; the misread entities go away."""
+    brush_id = bytes(range(8))
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=brush_id.hex().upper(), data={"address": BRUSH_ADDRESS},
+                            title="quip Smart 0607")
+    entry.add_to_hass(hass)
+    # What an earlier release stored from the same advert.
+    hass_storage[f"quip_ble.{entry.entry_id}"] = {
+        "version": 1, "data": {"hw_model": "050607", "battery_percent": 1, "activations": 7}}
+    clients = []
+    with patch("custom_components.quip_ble.coordinator.establish_connection", fake_connect(None, clients)):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        reg = er.async_get(hass)
+        assert len(er.async_entries_for_config_entry(reg, entry.entry_id)) == 24
+        first = entry.runtime_data
+        for runs in (330, 331):
+            raw = bytes(2) + brush_id + bytes(6) + runs.to_bytes(2, "big")
+            async_get_advertisement_callback(hass)(info(raw=raw))
+            await settle(hass)
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.runtime_data is not first
+        ents = {e.unique_id.partition("-")[2]: e.entity_id for e in er.async_entries_for_config_entry(reg, entry.entry_id)}
+        assert set(ents) == {"stored_sessions", "signal_strength"}
+        assert hass.states.get(ents["stored_sessions"]).state == "331"
+        assert clients == []
         await hass.config_entries.async_unload(entry.entry_id)
