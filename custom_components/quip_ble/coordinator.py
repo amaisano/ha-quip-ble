@@ -45,6 +45,7 @@ from .const import (
     CACHE_CHECK_SECONDS,
     CONF_ADDRESS,
     CONF_AUTO_SYNC,
+    CONF_HW_MODEL,
     CONF_MIN_INTERVAL,
     CONNECT_MAX_ATTEMPTS,
     DEFAULT_AUTO_SYNC,
@@ -132,6 +133,9 @@ class QuipCoordinator:
     async def async_load(self) -> None:
         """Restore the state from the Store. Never touches the radio."""
         self.state = QuipState.from_store(await self.store.async_load())
+        if self.is_astor and self.state.hw_model != ASTOR_HW_MODEL:
+            # The Store write after the first astor advert was lost.
+            self.state.set_astor()
 
     def _data_to_store(self) -> dict[str, Any]:
         return self.state.to_store()
@@ -252,9 +256,18 @@ class QuipCoordinator:
         """True only for hardware whose GATT protocol docs/02 verified."""
         return self.state.hw_model in VERIFIED_SYNC_HW_MODELS
 
+    @property
+    def is_astor(self) -> bool:
+        """True once the entry is settled as the older brush.
+
+        Kept in the config entry, which stays in memory across a reload. A
+        Store write can fail or be put off without an error reaching us.
+        """
+        return self.entry.data.get(CONF_HW_MODEL) == ASTOR_HW_MODEL
+
     def supports_entity(self, key: str) -> bool:
         """False for an entity this brush model can never fill in."""
-        return self.state.hw_model != ASTOR_HW_MODEL or key in ASTOR_ENTITY_KEYS
+        return not self.is_astor or key in ASTOR_ENTITY_KEYS
 
     @callback
     def async_remove_unsupported_entities(self) -> None:
@@ -299,9 +312,12 @@ class QuipCoordinator:
         self.async_update_listeners()
         self.store.async_delay_save(self._data_to_store, ADVERT_SAVE_DELAY_SECONDS)
 
-        if self.state.hw_model == ASTOR_HW_MODEL and before[0] != ASTOR_HW_MODEL:
+        if isinstance(adv, AstorAdvertisement) and not self.is_astor:
             # The entities were set up before the model was known. Set up again
-            # with the ones it has. The stored model keeps this to one reload.
+            # with the ones it has. The entry data keeps this to one reload.
+            self.hass.config_entries.async_update_entry(
+                self.entry, data={**self.entry.data, CONF_HW_MODEL: ASTOR_HW_MODEL}
+            )
             self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
         if not self.sync_supported:
             return

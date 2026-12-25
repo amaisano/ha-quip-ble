@@ -10,6 +10,7 @@ MANUFACTURER = "quip"
 
 # Config entry data and option keys.
 CONF_ADDRESS = "address"
+CONF_HW_MODEL = "hw_model"
 CONF_AUTO_SYNC = "auto_sync"
 CONF_MIN_INTERVAL = "min_sync_interval"
 

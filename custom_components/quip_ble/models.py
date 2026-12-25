@@ -303,6 +303,10 @@ class QuipState:
         made-up battery level, activation count and firmware. Clear those.
         """
         self.stored_run_count = adv.total_runs
+        self.set_astor()
+
+    def set_astor(self) -> None:
+        """Mark this as an astor brush and drop what its adverts never carry."""
         self.battery_percent = None
         self.activations = None
         self.firmware_version = None

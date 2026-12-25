@@ -13,10 +13,13 @@ from homeassistant.components.bluetooth import (
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
+from custom_components.quip_ble.coordinator import QuipCoordinator
 from tests.common import BRUSH_ADDRESS, BRUSH_UUID, TS_RUN1, TS_RUN2, FakeBrush, FakeClient, mfg, run_record
 
 DOMAIN = "quip_ble"
@@ -176,4 +179,36 @@ async def test_older_smart_brush_reloads_to_two_sensors(hass, bt, hass_storage):
         assert set(ents) == {"stored_sessions", "signal_strength"}
         assert hass.states.get(ents["stored_sessions"]).state == "331"
         assert clients == []
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_older_brush_reloads_once_while_the_store_cannot_write(hass, bt):
+    """Home Assistant logs a failed Store write and goes on. The cached advert is replayed after the reload."""
+    brush_id = bytes(range(8))
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=brush_id.hex().upper(), data={"address": BRUSH_ADDRESS},
+                            title="quip Smart 0607")
+    entry.add_to_hass(hass)
+    write_data = Store._async_write_data
+
+    async def no_space(self, *args):
+        if self.key.startswith("quip_ble."):
+            raise WriteError("No space left on device")
+        await write_data(self, *args)
+
+    with (
+        patch.object(Store, "_async_write_data", no_space),
+        patch("custom_components.quip_ble.coordinator.QuipCoordinator.async_start", autospec=True,
+              side_effect=QuipCoordinator.async_start) as start,
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        for runs in (330, 331):
+            raw = bytes(2) + brush_id + bytes(6) + runs.to_bytes(2, "big")
+            async_get_advertisement_callback(hass)(info(raw=raw))
+            # Not async_block_till_done: it would never return from a reload loop.
+            await asyncio.sleep(0.5)
+        setups = start.call_count
+        with patch.object(Store, "_async_write_data", write_data):
+            await asyncio.sleep(0.5)
+        assert setups == 2
+        assert len(er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)) == 2
         await hass.config_entries.async_unload(entry.entry_id)

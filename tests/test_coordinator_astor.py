@@ -21,6 +21,10 @@ BRUSH_ID = bytes(range(8))
 UUID = BRUSH_ID.hex().upper()
 
 
+def astor_raw(total_runs: int, head: bytes = bytes(2)) -> bytes:
+    return head + BRUSH_ID + bytes(6) + struct.pack(">H", total_runs)
+
+
 async def keys(coordinator: QuipCoordinator) -> set[str]:
     added: list = []
     for platform in (binary_sensor, button, sensor):
@@ -34,8 +38,10 @@ class TestAstor(CoordinatorTestCase):
         self.h.entry.unique_id = UUID
         self.reloads = self.h.hass.config_entries.reloads
 
-    def astor_advert(self, coordinator: QuipCoordinator, total_runs: int = 330) -> None:
-        raw = bytes(2) + BRUSH_ID + bytes(6) + struct.pack(">H", total_runs)
+    def astor_advert(
+        self, coordinator: QuipCoordinator, total_runs: int = 330, raw: bytes | None = None
+    ) -> None:
+        raw = raw or astor_raw(total_runs)
         info = ha_stubs.BluetoothServiceInfoBleak(
             address=BRUSH_ADDRESS,
             manufacturer_data={QUIP_COMPANY_ID: raw},
@@ -54,6 +60,24 @@ class TestAstor(CoordinatorTestCase):
         self.astor_advert(coordinator, 332)
         self.assertEqual(self.reloads, ["entry1"])
         self.assertEqual(coordinator.values()["stored_sessions"], 332)
+
+    async def test_lost_store_write_does_not_reload_again(self) -> None:
+        self.seed_store(hw_model="050607", battery_percent=1, activations=7, firmware_version="0.0.0")
+        saved = dict(ha_stubs.FAKE_STORAGE)
+        coordinator = await self.setup_entry()
+        self.astor_advert(coordinator)
+        self.assertEqual(self.reloads, ["entry1"])
+        for _ in range(3):
+            await quip_ble.async_unload_entry(self.h.hass, self.h.entry)
+            # What a full disk leaves: Home Assistant logs the error and goes on.
+            ha_stubs.FAKE_STORAGE.clear()
+            ha_stubs.FAKE_STORAGE.update(saved)
+            coordinator = await self.setup_entry()
+            self.assertEqual(coordinator.state.hw_model, ASTOR_HW_MODEL)
+            self.assertIsNone(coordinator.values()["battery"])
+            self.assertEqual(len(await keys(coordinator)), 2)
+            self.astor_advert(coordinator)
+        self.assertEqual(self.reloads, ["entry1"])
 
     async def test_only_its_own_entities(self) -> None:
         coordinator = await self.setup_entry()
