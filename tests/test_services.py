@@ -16,7 +16,7 @@ from tests import ha_stubs
 
 ha_stubs.install()
 
-import voluptuous  # noqa: E402
+import probatio  # noqa: E402
 
 from custom_components.quip_ble import sensor  # noqa: E402
 from custom_components.quip_ble.const import (  # noqa: E402
@@ -266,7 +266,7 @@ class TestGetSessions(unittest.IsolatedAsyncioTestCase):
         response = await self.call({"entity_id": HISTORY_ENTITY, "limit": "2"})
         self.assertEqual([s["session_id"] for s in response["sessions"]], [3, 4])
         for bad in (0, -1, "many"):
-            with self.assertRaises(voluptuous.Invalid):
+            with self.assertRaises(probatio.Invalid):
                 await self.call({"limit": bad})
 
     async def test_brush_named_by_entity_device_or_entry(self) -> None:
@@ -280,9 +280,9 @@ class TestGetSessions(unittest.IsolatedAsyncioTestCase):
             response = await self.call(data)
             self.assertEqual(response["status"], "ok", data)
             self.assertEqual(len(response["sessions"]), 3, data)
-        with self.assertRaises(voluptuous.Invalid):
+        with self.assertRaises(probatio.Invalid):
             await self.call({"entity_id": HISTORY_ENTITY, "entry_id": "entry1"})
-        with self.assertRaises(voluptuous.Invalid):
+        with self.assertRaises(probatio.Invalid):
             await self.call({"start": "not a time"})
 
     async def test_unknown_brush_is_no_device_never_another(self) -> None:

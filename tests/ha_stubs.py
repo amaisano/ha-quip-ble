@@ -362,31 +362,31 @@ _ENTITY_ID = re.compile(r"^(?!_)[a-z0-9_]+\.(?!_)[a-z0-9_]+$")
 
 
 def cv_string(value: Any) -> str:
-    import voluptuous
+    import probatio
 
     if value is None:
-        raise voluptuous.Invalid("string value is None")
+        raise probatio.Invalid("string value is None")
     return str(value)
 
 
 def cv_entity_id(value: Any) -> str:
-    import voluptuous
+    import probatio
 
     value = cv_string(value).lower()
     if not _ENTITY_ID.match(value):
-        raise voluptuous.Invalid(f"Entity ID {value} is an invalid entity ID")
+        raise probatio.Invalid(f"Entity ID {value} is an invalid entity ID")
     return value
 
 
 def cv_datetime(value: Any) -> datetime:
-    import voluptuous
+    import probatio
 
     if isinstance(value, datetime):
         return value
     try:
         return datetime.fromisoformat(str(value))
     except ValueError as err:
-        raise voluptuous.Invalid("Invalid datetime specified") from err
+        raise probatio.Invalid("Invalid datetime specified") from err
 
 
 class NumberSelectorMode(enum.StrEnum):
