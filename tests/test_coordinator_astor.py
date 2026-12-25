@@ -218,10 +218,14 @@ class TestAstor(CoordinatorTestCase):
         for total_runs in (256, 258, 260):
             self.astor_advert(coordinator, total_runs)
             self.assertEqual(coordinator.values()["battery"], 1)
+            self.assertIsNotNone(coordinator.values()["motor_activations"])
+            self.assertIsNotNone(coordinator.state.firmware_version)
             self.assertIsNone(coordinator.values()["stored_sessions"])
             self.assertEqual(self.reloads, [])
         self.astor_advert(coordinator, 261)
         self.assertIsNone(coordinator.values()["battery"])
+        self.assertIsNone(coordinator.values()["motor_activations"])
+        self.assertIsNone(coordinator.state.firmware_version)
         self.assertEqual(coordinator.values()["stored_sessions"], 261)
         self.assertEqual(self.reloads, ["entry1"])
 

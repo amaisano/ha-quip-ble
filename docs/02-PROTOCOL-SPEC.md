@@ -99,7 +99,7 @@ The two layouts are told apart by the `00 00` header and by bytes `7..9`, which 
 
 Until then the entities stay, and the first advert heard decides which layout is used:
 
-- If its count doesn't end in `00` or `01`, this layout is used from that advert on.
+- If its count doesn't end in `00` or `01`, this layout is used from that advert on, as long as bytes `10..15` stay the same.
 - If it does, section 2 is used until all three conditions are met, also for later counts such as 258. An older brush first heard at a count of 256 shows a made-up battery level until two sessions in a row are heard, the second with a count not ending in `00` or `01`. That is at 258 if 257 is heard too. With sessions missed it takes longer: after 256, 258 and 260 it is at 261.
 
 Once the brush is settled as this model, adverts from it in any other layout are ignored.
