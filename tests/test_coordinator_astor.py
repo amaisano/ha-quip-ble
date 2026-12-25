@@ -79,6 +79,19 @@ class TestAstor(CoordinatorTestCase):
             self.astor_advert(coordinator)
         self.assertEqual(self.reloads, ["entry1"])
 
+    async def test_other_layouts_from_the_same_brush_are_ignored(self) -> None:
+        coordinator = await self.setup_entry()
+        self.astor_advert(coordinator)
+        await quip_ble.async_unload_entry(self.h.hass, self.h.entry)
+        coordinator = await self.setup_entry()
+        for raw in (astor_raw(331) + b"\0", astor_raw(331, b"\x01\0"), astor_raw(331, b"\0\x01")):
+            self.astor_advert(coordinator, raw=raw)
+            self.assertEqual(coordinator.state.hw_model, ASTOR_HW_MODEL)
+            self.assertIsNone(coordinator.values()["battery"])
+            self.assertEqual(coordinator.values()["stored_sessions"], 330)
+            self.astor_advert(coordinator)
+        self.assertEqual(self.reloads, ["entry1"])
+
     async def test_only_its_own_entities(self) -> None:
         coordinator = await self.setup_entry()
         self.assertEqual(len(await keys(coordinator)), 24)

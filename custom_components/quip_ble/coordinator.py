@@ -292,6 +292,10 @@ class QuipCoordinator:
         adv = decode_manufacturer_data(service_info.manufacturer_data)
         if adv is None or adv.brush_uuid != self.unique_id:
             return
+        if self.is_astor and not isinstance(adv, AstorAdvertisement):
+            # The ID covers the hardware bytes, so this is no other brush.
+            # Reading it as a Rev Smart advert would make values up.
+            return
         if service_info.address != self.address:
             # The brush was heard under a new address. Keep the entry current
             # so the next connection uses it.
