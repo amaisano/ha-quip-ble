@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import datetime as dt
 import json
 import sys
@@ -26,12 +27,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from custom_components.quip_ble import astor  # noqa: E402
 from custom_components.quip_ble.gatt import QuipCarouselClient  # noqa: E402
-from custom_components.quip_ble.parser import (  # noqa: E402
-    QUIP_COMPANY_ID,
-    QUIP_SERVICE_UUID,
-    decode_advertisement,
-)
+from custom_components.quip_ble.models import decode_manufacturer_data  # noqa: E402
+from custom_components.quip_ble.parser import QUIP_COMPANY_ID, QUIP_SERVICE_UUID  # noqa: E402
 
 PLACEHOLDER_MAC = "aa:bb:cc:dd:ee:ff"
 PLACEHOLDER_MAC_BYTES = bytes.fromhex("aabbccddeeff")
@@ -46,8 +45,17 @@ def _iso_utc() -> str:
 
 
 def scrub_mfg_hex(company_key: str, hex_str: str, real_tokens: set[str]) -> str:
-    """Replace bytes 1..6 (embedded MAC) of an 18-byte 0x07F8 payload with aa:bb:cc:dd:ee:ff."""
+    """Replace bytes 1..6 (embedded MAC) of an 18-byte 0x07F8 payload with aa:bb:cc:dd:ee:ff.
+
+    In the older brush's layout (docs/02 section 5) the 8-byte brush ID gets the
+    placeholder, and the 6 bytes that never change for a brush become zeros.
+    """
     raw = bytes.fromhex(hex_str)
+    if company_key.lower() == "0x07f8" and astor.decode_advertisement(QUIP_COMPANY_ID, raw) is not None:
+        brush_id = raw[2:10]
+        real_tokens.add(brush_id.hex().lower())
+        real_tokens.add(brush_id[::-1].hex().lower())
+        return (raw[:2] + PLACEHOLDER_MAC_BYTES + bytes(8) + raw[16:]).hex()
     if company_key.lower() == "0x07f8" and len(raw) >= 18:
         mac_bytes = raw[1:7]
         rev_bytes = mac_bytes[::-1]
@@ -81,17 +89,9 @@ def scrub_records(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 new_mfg[k] = scrub_mfg_hex(k, v, real_tokens) if isinstance(v, str) else v
             item["mfg"] = new_mfg
         if "adv_decoded" in item and isinstance(mfg, dict) and "0x07F8" in item["mfg"]:
-            dec = decode_advertisement(QUIP_COMPANY_ID, bytes.fromhex(item["mfg"]["0x07F8"]))
+            dec = decode_manufacturer_data({QUIP_COMPANY_ID: bytes.fromhex(item["mfg"]["0x07F8"])})
             if dec is not None:
-                item["adv_decoded"] = {
-                    "brush_uuid": dec.brush_uuid,
-                    "mac_prefix_hex": dec.mac_prefix_hex,
-                    "firmware_version": dec.firmware_version,
-                    "lifetime_motor_activations": dec.lifetime_motor_activations,
-                    "battery_percent": dec.battery_percent,
-                    "flags": dec.flags,
-                    "is_charging": dec.is_charging,
-                }
+                item["adv_decoded"] = dataclasses.asdict(dec)
         out.append(item)
 
     serialized = "\n".join(json.dumps(r) for r in out).lower()
@@ -194,8 +194,7 @@ async def cmd_sync(wait_sec: int, since_run: int, max_runs: int | None, trace: b
         if found.done():
             return
         if QUIP_COMPANY_ID in adv.manufacturer_data or QUIP_SERVICE_UUID in adv.service_uuids:
-            raw = adv.manufacturer_data.get(QUIP_COMPANY_ID)
-            dec = decode_advertisement(QUIP_COMPANY_ID, raw) if raw else None
+            dec = decode_manufacturer_data(adv.manufacturer_data)
             print(f"[{_ts()}] Matched quip {dev.address} RSSI={adv.rssi} adv={dec}", flush=True)
             found.set_result(dev)
 
