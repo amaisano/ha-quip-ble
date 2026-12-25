@@ -75,9 +75,10 @@ class TestAstor(CoordinatorTestCase):
         # The model survives the reload, so the next setup does not ask again.
         await quip_ble.async_unload_entry(self.h.hass, self.h.entry)
         coordinator = await self.setup_entry()
-        self.astor_advert(coordinator, 332)
-        self.assertEqual(self.reloads, ["entry1"])
-        self.assertEqual(coordinator.values()["stored_sessions"], 332)
+        for total_runs in (332, 333, 334):
+            self.astor_advert(coordinator, total_runs)
+            self.assertEqual(self.reloads, ["entry1"])
+            self.assertEqual(coordinator.values()["stored_sessions"], total_runs)
 
     async def test_lost_store_write_does_not_reload_again(self) -> None:
         self.seed_store(hw_model="050607", battery_percent=1, activations=7, firmware_version="0.0.0")
