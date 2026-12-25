@@ -97,7 +97,12 @@ The two layouts are told apart by the `00 00` header and by bytes `7..9`, which 
 - the count is exactly one higher. In section 2 a battery step moves these two bytes by 256.
 - the last byte is not `00` or `01`, the only flags seen in section 2. A flag going from `00` to `01` would look like one more session.
 
-Until then the entities stay. An advert ending in `00` or `01` is read with section 2 unless an earlier one already read as this layout, so an older brush first heard at a count such as 256 shows a made-up battery level until its next session. Once the brush is settled as this model, adverts from it in any other layout are ignored.
+Until then the entities stay, and the first advert heard decides which layout is used:
+
+- If its count doesn't end in `00` or `01`, this layout is used from that advert on.
+- If it does, section 2 is used until all three conditions are met, also for later counts such as 258. An older brush first heard at a count of 256 shows a made-up battery level until two sessions in a row are heard, the second with a count not ending in `00` or `01`. That is at 258 if 257 is heard too. With sessions missed it takes longer: after 256, 258 and 260 it is at 261.
+
+Once the brush is settled as this model, adverts from it in any other layout are ignored.
 
 Two limits remain for a section 2 brush with an unlisted tuple and an address starting `00`, if it sends flags other than `00` and `01`. Its battery, activations and firmware stay empty until bytes `10..15` change, which the next run should do. And if such a flag steps up by one with no run in between, for example `02` to `03`, the brush is taken for this model.
 

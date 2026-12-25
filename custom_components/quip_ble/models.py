@@ -310,8 +310,9 @@ class QuipState:
         - a last byte that no Rev Smart has sent as flags, because flags going
           from 0 to 1 would look like one more session.
 
-        Until then the entities stay, and an advert that also fits the Rev
-        Smart layout is read as one, as it was before astor was known.
+        Until then the entities stay. If the first advert also fits the Rev
+        Smart layout, it and the ones after it are read as Rev Smart adverts,
+        as they were before astor was known.
         """
         raw = manufacturer_data.get(QUIP_COMPANY_ID)
         if raw is None:

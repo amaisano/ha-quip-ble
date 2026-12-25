@@ -211,6 +211,19 @@ class TestAstor(CoordinatorTestCase):
         self.assertIsNone(coordinator.values()["battery"])
         self.assertEqual(self.reloads, ["entry1"])
 
+    async def test_missed_sessions_keep_the_misread_values(self) -> None:
+        # docs/02 section 5: first heard at 256, the next count one higher is 261.
+        coordinator = await self.setup_entry()
+        for total_runs in (256, 258, 260):
+            self.astor_advert(coordinator, total_runs)
+            self.assertEqual(coordinator.values()["battery"], 1)
+            self.assertIsNone(coordinator.values()["stored_sessions"])
+            self.assertEqual(self.reloads, [])
+        self.astor_advert(coordinator, 261)
+        self.assertIsNone(coordinator.values()["battery"])
+        self.assertEqual(coordinator.values()["stored_sessions"], 261)
+        self.assertEqual(self.reloads, ["entry1"])
+
     async def test_rev_smart_store_has_no_new_key(self) -> None:
         self.h.entry.unique_id = rev_layout("060102")[2:10].hex().upper()
         coordinator = await self.setup_entry()
