@@ -4,7 +4,7 @@ This note describes how `custom_components/quip_ble/` uses the protocol in docs/
 
 ## Passive values
 
-Every advert with company ID 0x07F8 updates battery and the lifetime motor activation counter. A battery change of 1 point from an advert is ignored, because advert battery moves by a point or so within one wake. The battery read during a sync is taken as is.
+Every advert in the Rev Smart layout (docs/02 section 2) updates battery and the lifetime motor activation counter. An advert in the older quip Smart layout (docs/02 section 5) carries neither and updates only the stored session count. A battery change of 1 point from an advert is ignored, because advert battery moves by a point or so within one wake. The battery read during a sync is taken as is.
 
 ## When a sync runs
 

@@ -3,7 +3,7 @@
 ## Unreleased
 
 - The older quip Smart brush (Nordic nRF52, firmware 1.x) is recognized. It gets two entities, Sessions stored on brush and Signal strength, and is never connected to. Earlier releases read its adverts as Rev Smart ones and showed a made-up battery level, activation count and firmware. Those values are cleared when it is next heard after the update, and the entities this brush can't fill are removed once its session count has been heard to go up by one.
-- A quip brush with an unlisted hardware tuple keeps its entities and readings even when its advert also fits the older brush's layout. No such brush is known.
+- A quip brush with an unlisted hardware tuple keeps its entities when its advert also fits the older brush's layout. It keeps its readings too while the last advert byte is one of the two flags seen on a Rev Smart (docs/02 section 5). No such brush is known.
 - An older brush reloads once, also when Home Assistant can't write to its storage folder. Adverts from it in any other layout are ignored.
 - The changes for the older brush were tested with made-up adverts on Home Assistant 2026.11.3 and 2026.12.3, not on a brush.
 - `tools/quip_ble_probe.py` also scrubs the older brush's adverts: its ID and the bytes that never change are replaced. It no longer prints a made-up battery level for them.

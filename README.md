@@ -11,7 +11,7 @@ Built by Ciarán Trevino ([@ciaran-png](https://github.com/ciaran-png)).
 
 ## What is verified
 
-The protocol in `docs/02-PROTOCOL-SPEC.md` was captured from one quip Rev Smart (Model D, FCC ID 2AT6D-D) on firmware 2.6.4.0. That is the only brush and firmware this integration has been checked against.
+The protocol in `docs/02-PROTOCOL-SPEC.md` was captured from one quip Rev Smart (Model D, FCC ID 2AT6D-D) on firmware 2.6.4.0. That is the only brush and firmware this integration has been run with. The older quip Smart brush has its own section below.
 
 Verified on that brush (docs/02):
 
@@ -45,7 +45,7 @@ This was tested with made-up adverts, not with an older brush on a live Home Ass
 
 The brush sleeps most of the time and does not advertise. After you turn it on and off, or after a brushing session, it advertises about every 3 seconds for about 30 seconds (docs/02).
 
-1. Passive: every advert from any adapter or proxy updates Battery and Lifetime motor activations. This costs the brush nothing extra.
+1. Passive: every Rev Smart advert from any adapter or proxy updates Battery and Lifetime motor activations. An advert from the older quip Smart brush updates Sessions stored on brush instead, and step 2 doesn't apply to it. This costs the brush nothing extra.
 2. Event-driven sync: when an advert arrives while the brush is awake and its motor counter differs from the value at the last successful sync, the integration connects once, reads the new stored runs, sets the brush clock if it is more than 30 seconds off, and disconnects. If more than 30 runs are waiting, it reads the oldest 30 and continues on the next wake. It also syncs on the first wake after setup.
 3. Everything it learns is saved with Home Assistant's Store helper, including up to 240 runs. After a restart the entities come back from the Store without connecting.
 
@@ -118,7 +118,7 @@ Options (Configure on the integration):
 | Qualifying sessions today | stored runs | Runs today of 115 seconds or more |
 | Streak | stored day summaries | Days in a row with at least one qualifying session. Today counts once it has one. Until then the streak through yesterday still shows. A day without one breaks it |
 | Total qualifying sessions | stored runs | Counted by this integration from its first sync, which reads up to 30 runs already on the brush |
-| Sessions stored on brush | sync | The run count from the status reply. On the docs/02 brush it counted every run, not only qualifying ones. It can drop if the brush memory is cleared |
+| Sessions stored on brush | sync, or the advert on the older quip Smart brush | The run count from the status reply. On the docs/02 brush it counted every run, not only qualifying ones. It can drop if the brush memory is cleared. On the older brush it is the lifetime session count from the advert |
 | Last sync | diagnostic | Attributes: `sync_pending`, `last_error` (the error type name only), `cursor`, `consecutive_failures`, `next_attempt` |
 | Signal strength | diagnostic | RSSI of the newest advert. Disabled by default |
 | Qualifying session (binary sensor) | sync | On when the newest run was 115 seconds or more. The 115 second threshold comes from parser.py |
@@ -212,7 +212,7 @@ There is no live timer, live sector or live pressure entity, because the brush r
 - Nothing leaves your network. There is no cloud call.
 - The Store file (`.storage/quip_ble.<entry_id>`) holds the run history (up to 240 runs), day counts and sync cursor. It is deleted when you remove the integration.
 - Log lines name the brush by its title and report error types only. They do not include the Bluetooth address.
-- The brush ID used as the unique ID is derived from the hardware address in the advert. It stays in your Home Assistant registry.
+- The brush ID used as the unique ID comes from the advert. On the Rev Smart it is derived from the hardware address. It stays in your Home Assistant registry.
 
 ## Development
 

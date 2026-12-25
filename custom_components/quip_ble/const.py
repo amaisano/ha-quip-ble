@@ -100,8 +100,8 @@ HW_MODEL_NAMES = {"060102": "Rev Smart", ASTOR_HW_MODEL: "Smart (older)"}
 # Values seen in the last advert byte (flags) of a Rev Smart, docs/02 section 2.
 REV_ADVERT_FLAGS = frozenset({0x00, 0x01})
 # Hardware tuples whose GATT protocol docs/02 verified. Other quip hardware
-# gets the passive values only and is never connected to. astor stays out: its
-# commands differ and it wants a password first.
+# gets the passive values only and is never connected to. astor stays out: only
+# its advert is documented (docs/02 section 5).
 VERIFIED_SYNC_HW_MODELS = frozenset({"060102"})
 # All an astor advert can fill in. Its other entities are not created.
 ASTOR_ENTITY_KEYS = frozenset({KEY_STORED_SESSIONS, KEY_RSSI})

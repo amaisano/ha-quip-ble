@@ -1,6 +1,6 @@
 # 02: BLE advertisement and GATT protocol (`quip Rev Smart` / `Carousel`)
 
-Byte offsets, GATT UUIDs and CRC-16 framing observed on one brush, for Home Assistant interoperability. No vendor binaries or source are in this repo.
+Byte offsets, GATT UUIDs and CRC-16 framing, for Home Assistant interoperability. Sections 1 to 4 were observed on one Rev Smart brush, section 5 on two older quip Smart brushes. No vendor binaries or source are in this repo.
 
 ---
 
@@ -98,5 +98,7 @@ The two layouts are told apart by the `00 00` header and by bytes `7..9`, which 
 - the last byte is not `00` or `01`, the only flags seen in section 2. A flag going from `00` to `01` would look like one more session.
 
 Until then the entities stay. An advert ending in `00` or `01` is read with section 2 unless an earlier one already read as this layout, so an older brush first heard at a count such as 256 shows a made-up battery level until its next session. Once the brush is settled as this model, adverts from it in any other layout are ignored.
+
+Two limits remain for a section 2 brush with an unlisted tuple and an address starting `00`, if it sends flags other than `00` and `01`. Its battery, activations and firmware stay empty until bytes `10..15` change, which the next run should do. And if such a flag steps up by one with no run in between, for example `02` to `03`, the brush is taken for this model.
 
 An older brush whose ID ends in `06 01 02` would still be read as a Rev Smart, and connected to.
