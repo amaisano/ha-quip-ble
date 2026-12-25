@@ -1,6 +1,9 @@
 """pytest harness for tests/real_ha against a real Home Assistant core.
 
-Needs homeassistant and pytest-homeassistant-custom-component installed.
+Needs pytest-homeassistant, which pins the homeassistant release with the same
+number (2026.11.3 or later), plus the requirements in that release's manifests
+for its bluetooth, usb and hassio integrations. pytest loads the plugin by
+itself. The older pytest-homeassistant-custom-component stops at 2026.10.
 The plain unittest run skips this folder (it has no __init__.py).
 Run from the repository root:
 
@@ -16,8 +19,6 @@ import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
-
-pytest_plugins = "pytest_homeassistant_custom_component"
 
 
 @pytest.fixture(autouse=True)
