@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- The older quip Smart brush (Nordic nRF52, firmware 1.x) is recognized. It gets two entities, Sessions stored on brush and Signal strength, and is never connected to. Earlier releases read its adverts as Rev Smart ones and showed a made-up battery level, activation count and firmware. Those values and the entities this brush can't fill are removed the first time it is heard after the update.
+- The older quip Smart brush (Nordic nRF52, firmware 1.x) is recognized. It gets two entities, Sessions stored on brush and Signal strength, and is never connected to. Earlier releases read its adverts as Rev Smart ones and showed a made-up battery level, activation count and firmware. Those values are cleared when it is next heard after the update, and the entities this brush can't fill are removed once its session count has been heard to go up by one.
+- A quip brush with an unlisted hardware tuple keeps its entities and readings even when its advert also fits the older brush's layout. No such brush is known.
+- An older brush reloads once, also when Home Assistant can't write to its storage folder. Adverts from it in any other layout are ignored.
+- The changes for the older brush were tested with made-up adverts on Home Assistant 2026.11.3 and 2026.12.3, not on a brush.
 - README: the install steps start with a search for quip Smart Toothbrush in the Marketplace, now that the catalog lists it. Both Marketplace buttons use the same link.
 
 ## 0.3.1, 2026-12-12

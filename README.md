@@ -35,9 +35,11 @@ Not verified:
 
 ## Older quip Smart brush
 
-The older quip Smart brush (Nordic nRF52, firmware 1.x) sends a different advert under the same company ID (docs/02 section 5). The layout was worked out from two brushes. It carries a lifetime session count but no battery level or firmware version, so this brush gets only two entities: Sessions stored on brush, and Signal strength (disabled by default). The integration never connects to it, so there is no sync, session detail or Sync now button.
+The older quip Smart brush (Nordic nRF52, firmware 1.x) sends a different advert under the same company ID (docs/02 section 5). The layout was worked out from two brushes. It carries a lifetime session count but no battery level or firmware version, so this brush gets only two entities: Sessions stored on brush, and Signal strength (disabled by default). The integration never connects to it, so there is no sync, session detail or Sync now button. The one exception is a brush ID that ends in `06 01 02`, which can't be told from a Rev Smart.
 
-The model is known once the brush is first heard. The entry then reloads once and drops the entities that don't apply.
+A new entry starts with all the entities. The ones that don't apply stay empty, and the entry removes them, with one reload, once it has heard the session count go up by exactly one. That usually takes two sessions in a row with Home Assistant listening. It waits because a quip brush the integration doesn't know yet could send an advert that looks the same, and one advert is not enough to remove entities (docs/02 section 5).
+
+This was tested with made-up adverts, not with an older brush on a live Home Assistant.
 
 ## How it works
 

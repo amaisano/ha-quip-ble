@@ -49,6 +49,13 @@ class TestDispatch(unittest.TestCase):
         assert isinstance(adv, QuipAdvertisement)
         self.assertEqual(adv.mac_prefix_hex.lower(), "aabbccddeeff")
 
+    def test_frame_that_fits_both_layouts_reads_as_rev(self) -> None:
+        # The Rev Smart layout with a made-up tuple and an address starting 00.
+        raw = bytes(2) + REV_RAW[2:7] + bytes.fromhex("060103") + REV_RAW[10:]
+        adv = decode_manufacturer_data(md(raw))
+        assert isinstance(adv, QuipAdvertisement)
+        self.assertEqual(brush_title(adv, hw_model_id(md(raw), adv)), "quip Smart EEFF")
+
     def test_no_quip_manufacturer_data(self) -> None:
         self.assertIsNone(decode_manufacturer_data({0x004C: bytes(18)}))
 

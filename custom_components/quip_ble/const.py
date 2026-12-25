@@ -97,6 +97,8 @@ ASTOR_HW_MODEL = "astor"
 # Model names for hardware tuples documented in docs/02 section 2, plus the
 # older astor brush.
 HW_MODEL_NAMES = {"060102": "Rev Smart", ASTOR_HW_MODEL: "Smart (older)"}
+# Values seen in the last advert byte (flags) of a Rev Smart, docs/02 section 2.
+REV_ADVERT_FLAGS = frozenset({0x00, 0x01})
 # Hardware tuples whose GATT protocol docs/02 verified. Other quip hardware
 # gets the passive values only and is never connected to. astor stays out: its
 # commands differ and it wants a password first.

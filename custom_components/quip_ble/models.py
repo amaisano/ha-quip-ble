@@ -53,14 +53,18 @@ def decode_manufacturer_data(
     The older astor brush and the Rev Smart share the company ID but use
     different advert layouts. astor is tried first because its decoder is the
     stricter match (fixed length, 00 00 prefix, and a non-Rev hardware tuple);
-    anything it declines falls through to the Rev Smart decoder.
+    anything it declines falls through to the Rev Smart decoder. So does an
+    advert whose last byte also fits the Rev Smart layout.
+
+    This judges one advert alone. QuipState.read_advertisement also weighs what
+    the brush sent before.
     """
     raw = manufacturer_data.get(QUIP_COMPANY_ID)
     if raw is None:
         return None
     payload = bytes(raw)
     astor = decode_astor_advertisement(QUIP_COMPANY_ID, payload)
-    if astor is not None:
+    if astor is not None and not astor.fits_rev_layout:
         return astor
     return decode_advertisement(QUIP_COMPANY_ID, payload)
 
@@ -245,6 +249,9 @@ class QuipState:
     # ISO date -> [sessions, qualifying sessions]
     days: dict[str, list[int]] = dataclasses.field(default_factory=dict)
     sync_pending: bool = False
+    # Constant bytes and count of the newest advert that fits the astor layout,
+    # kept until the brush is settled as astor.
+    astor_seen: list[Any] | None = None
 
     @property
     def has_synced(self) -> bool:
@@ -255,7 +262,7 @@ class QuipState:
         return self.runs[-1] if self.runs else None
 
     def to_store(self) -> dict[str, Any]:
-        return {
+        data: dict[str, Any] = {
             "cursor": self.cursor,
             "synced_activations": self.synced_activations,
             "last_sync": self.last_sync,
@@ -270,6 +277,9 @@ class QuipState:
             "days": {k: list(v) for k, v in self.days.items()},
             "sync_pending": self.sync_pending,
         }
+        if self.astor_seen is not None:
+            data["astor_seen"] = list(self.astor_seen)
+        return data
 
     @classmethod
     def from_store(cls, data: Mapping[str, Any] | None) -> QuipState:
@@ -281,6 +291,52 @@ class QuipState:
         state.runs = [dict(r) for r in state.runs][-SESSION_RETENTION:]
         state.days = {k: [int(v[0]), int(v[1])] for k, v in state.days.items()}
         return state
+
+    def read_advertisement(
+        self, manufacturer_data: Mapping[int, bytes], *, is_astor: bool
+    ) -> tuple[QuipAdvertisement | AstorAdvertisement | None, bool]:
+        """Return the advert to apply, or None, and whether it settles astor.
+
+        is_astor says the brush was settled as astor before.
+
+        Quip hardware with a tuple nobody has listed, on the Rev Smart layout
+        and with an address starting 00, fits the astor layout too. Settling
+        removes entities, so one advert never does it, whatever the tuple.
+        It takes two adverts in a row, the second with
+
+        - the same bytes 10 to 15. On the Rev Smart layout they hold the
+          firmware and the activation counter, which rises with each run.
+        - a count exactly one higher. A battery step moves it by 256.
+        - a last byte that no Rev Smart has sent as flags, because flags going
+          from 0 to 1 would look like one more session.
+
+        Until then the entities stay, and an advert that also fits the Rev
+        Smart layout is read as one, as it was before astor was known.
+        """
+        raw = manufacturer_data.get(QUIP_COMPANY_ID)
+        if raw is None:
+            return None, False
+        astor = decode_astor_advertisement(QUIP_COMPANY_ID, bytes(raw))
+        rev = decode_advertisement(QUIP_COMPANY_ID, bytes(raw))
+        reads_astor = is_astor or self.hw_model == ASTOR_HW_MODEL
+        if astor is None:
+            # The ID covers the hardware bytes, so an astor brush's ID never
+            # comes from a Rev Smart. Reading it as one would make values up.
+            return (None if reads_astor else rev), False
+        if is_astor:
+            return astor, False
+        seen, self.astor_seen = self.astor_seen, [astor.constant, astor.total_runs]
+        if seen is None:
+            return (astor if reads_astor or not astor.fits_rev_layout else rev), False
+        if seen[0] != astor.constant:
+            if reads_astor:
+                # It was not a count after all.
+                self.stored_run_count = None
+            return rev, False
+        settles = astor.total_runs == seen[1] + 1 and not astor.fits_rev_layout
+        if settles:
+            self.astor_seen = None
+        return (astor if reads_astor or settles else rev), settles
 
     def apply_advertisement(self, adv: QuipAdvertisement, hw_hex: str | None) -> None:
         """Take battery, counter and firmware from a passive advert.

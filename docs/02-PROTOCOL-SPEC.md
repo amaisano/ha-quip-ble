@@ -91,4 +91,12 @@ Layout: `00 00 | brush_uuid (8) | constant (6) | total_runs (2)`
 
 There is no battery level or firmware version. Read with the section 2 layout, byte `16` looks like a battery percent: a count of 330 shows as 1%.
 
-The two layouts are told apart by the `00 00` header and by bytes `7..9`, which hold a known hardware tuple only on the Rev Smart.
+The two layouts are told apart by the `00 00` header and by bytes `7..9`, which hold a known hardware tuple only on the Rev Smart. `06 01 02` is the only tuple known. A brush with the section 2 layout, another tuple and an address starting `00` would fit this layout too. No such brush is known, but the advert alone can't rule it out, so the integration removes entities only after two adverts in a row where:
+
+- bytes `10..15` are the same. In section 2 they hold the firmware and the activation counter, which rises with each run.
+- the count is exactly one higher. In section 2 a battery step moves these two bytes by 256.
+- the last byte is not `00` or `01`, the only flags seen in section 2. A flag going from `00` to `01` would look like one more session.
+
+Until then the entities stay. An advert ending in `00` or `01` is read with section 2 unless an earlier one already read as this layout, so an older brush first heard at a count such as 256 shows a made-up battery level until its next session. Once the brush is settled as this model, adverts from it in any other layout are ignored.
+
+An older brush whose ID ends in `06 01 02` would still be read as a Rev Smart, and connected to.

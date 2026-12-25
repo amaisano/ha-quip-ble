@@ -1,4 +1,7 @@
-"""An older quip Smart brush gets two sensors, one reload and no connection."""
+"""An older quip Smart brush gets two sensors, one reload and no connection.
+
+Every advert, ID and count is made up.
+"""
 
 from __future__ import annotations
 
@@ -25,6 +28,12 @@ def astor_raw(total_runs: int, head: bytes = bytes(2)) -> bytes:
     return head + BRUSH_ID + bytes(6) + struct.pack(">H", total_runs)
 
 
+def rev_layout(tuple_hex: str, activations: int = 3, battery: int = 47, flags: int = 0) -> bytes:
+    """A Rev Smart layout frame from a made-up address that starts with 00."""
+    head = bytes.fromhex("0000bbccddee01" + tuple_hex + "020604")
+    return head + activations.to_bytes(3, "big") + bytes([battery, flags])
+
+
 async def keys(coordinator: QuipCoordinator) -> set[str]:
     added: list = []
     for platform in (binary_sensor, button, sensor):
@@ -49,9 +58,18 @@ class TestAstor(CoordinatorTestCase):
         )
         coordinator._async_handle_advert(info, bt.BluetoothChange.ADVERTISEMENT)
 
-    async def test_first_advert_reloads_once(self) -> None:
+    async def settle(self, coordinator: QuipCoordinator) -> None:
+        """Two sessions in a row, the evidence it takes to remove entities."""
+        self.astor_advert(coordinator, 329)
+        self.astor_advert(coordinator, 330)
+        self.assertEqual(self.reloads, ["entry1"])
+
+    async def test_second_session_reloads_once(self) -> None:
         coordinator = await self.setup_entry()
         self.astor_advert(coordinator)
+        self.astor_advert(coordinator)
+        self.assertEqual(coordinator.values()["stored_sessions"], 330)
+        self.assertEqual(self.reloads, [])
         self.astor_advert(coordinator, 331)
         self.assertEqual(self.reloads, ["entry1"])
         # The model survives the reload, so the next setup does not ask again.
@@ -65,8 +83,7 @@ class TestAstor(CoordinatorTestCase):
         self.seed_store(hw_model="050607", battery_percent=1, activations=7, firmware_version="0.0.0")
         saved = dict(ha_stubs.FAKE_STORAGE)
         coordinator = await self.setup_entry()
-        self.astor_advert(coordinator)
-        self.assertEqual(self.reloads, ["entry1"])
+        await self.settle(coordinator)
         for _ in range(3):
             await quip_ble.async_unload_entry(self.h.hass, self.h.entry)
             # What a full disk leaves: Home Assistant logs the error and goes on.
@@ -81,7 +98,7 @@ class TestAstor(CoordinatorTestCase):
 
     async def test_other_layouts_from_the_same_brush_are_ignored(self) -> None:
         coordinator = await self.setup_entry()
-        self.astor_advert(coordinator)
+        await self.settle(coordinator)
         await quip_ble.async_unload_entry(self.h.hass, self.h.entry)
         coordinator = await self.setup_entry()
         for raw in (astor_raw(331) + b"\0", astor_raw(331, b"\x01\0"), astor_raw(331, b"\0\x01")):
@@ -96,6 +113,8 @@ class TestAstor(CoordinatorTestCase):
         coordinator = await self.setup_entry()
         self.assertEqual(len(await keys(coordinator)), 24)
         self.astor_advert(coordinator)
+        self.assertEqual(len(await keys(coordinator)), 24)
+        self.astor_advert(coordinator, 331)
         self.assertEqual(await keys(coordinator), {"stored_sessions", "signal_strength"})
 
     async def test_upgrade_clears_misread_values_and_entities(self) -> None:
@@ -113,6 +132,13 @@ class TestAstor(CoordinatorTestCase):
         self.astor_advert(coordinator)
         device = self.h.hass.device_registry.devices["dev1"]
         self.assertEqual((device.model, device.sw_version), ("Smart (older)", None))
+        self.assertIsNone(coordinator.values()["battery"])
+        # The made-up values are gone at once, the entities one session later.
+        # Restarting Home Assistant in between keeps the first advert.
+        await quip_ble.async_unload_entry(self.h.hass, self.h.entry)
+        coordinator = await self.setup_entry()
+        self.assertEqual(len(registry.entities), 6)
+        self.astor_advert(coordinator, 331)
         await quip_ble.async_unload_entry(self.h.hass, self.h.entry)
         coordinator = await self.setup_entry()
         self.assertEqual(
@@ -127,3 +153,68 @@ class TestAstor(CoordinatorTestCase):
         await self.drain(coordinator)
         self.assertEqual(await coordinator.async_request_sync(), "unsupported")
         self.assertEqual(self.h.clients, [])
+
+    async def test_unlisted_tuple_on_the_rev_layout_loses_nothing(self) -> None:
+        # Such a frame fits the older layout byte for byte. No brush like this
+        # is known; the address and tuples are made up.
+        for tuple_hex in ("060103", "070102", "050607"):
+            with self.subTest(tuple_hex=tuple_hex):
+                self.h.entry.data = {"address": BRUSH_ADDRESS}
+                self.h.entry.unique_id = rev_layout(tuple_hex)[2:10].hex().upper()
+                self.seed_store(hw_model=tuple_hex, battery_percent=47, activations=3, firmware_version="2.6.4")
+                coordinator = await self.setup_entry()
+                frames = [
+                    # Flags to 1 and back, battery up and down, then a run.
+                    dict(), dict(flags=1), dict(), dict(battery=48), dict(battery=45),
+                    dict(battery=45, flags=1), dict(activations=4, battery=44), dict(activations=5, battery=43),
+                ]
+                for frame in frames:
+                    self.astor_advert(coordinator, raw=rev_layout(tuple_hex, **frame))
+                    self.assertEqual(coordinator.state.hw_model, tuple_hex)
+                    self.assertEqual(coordinator.state.activations, frame.get("activations", 3))
+                    self.assertEqual(coordinator.state.firmware_version, "2.6.4")
+                    self.assertIsNone(coordinator.values()["stored_sessions"])
+                self.assertEqual(coordinator.values()["battery"], 43)
+                self.assertEqual(len(await keys(coordinator)), 24)
+                self.assertEqual(self.reloads, [])
+
+    async def test_unlisted_tuple_with_an_unseen_flag_keeps_its_entities(self) -> None:
+        self.h.entry.unique_id = rev_layout("060103")[2:10].hex().upper()
+        coordinator = await self.setup_entry()
+        for activations in (3, 4, 4, 5):
+            self.astor_advert(coordinator, raw=rev_layout("060103", activations, flags=8))
+        # The bytes that never change on the older brush did, so it isn't one.
+        self.assertEqual(coordinator.values()["battery"], 47)
+        self.assertEqual(coordinator.values()["motor_activations"], 5)
+        self.assertIsNone(coordinator.values()["stored_sessions"])
+        self.assertEqual(len(await keys(coordinator)), 24)
+        self.assertEqual(self.reloads, [])
+
+    async def test_only_the_next_count_settles_it(self) -> None:
+        coordinator = await self.setup_entry()
+        # A missed session, a lower count, and counts whose last byte is 0 or 1.
+        for total_runs in (330, 332, 331, 511, 512, 513):
+            self.astor_advert(coordinator, total_runs)
+            self.assertEqual(coordinator.values()["stored_sessions"], total_runs)
+            self.assertEqual(self.reloads, [])
+        self.assertEqual(len(await keys(coordinator)), 24)
+        self.astor_advert(coordinator, 514)
+        self.assertEqual(self.reloads, ["entry1"])
+
+    async def test_count_that_fits_both_layouts_waits_for_the_next(self) -> None:
+        coordinator = await self.setup_entry()
+        for total_runs in (256, 257):
+            self.astor_advert(coordinator, total_runs)
+            self.assertIsNone(coordinator.values()["stored_sessions"])
+        self.astor_advert(coordinator, 258)
+        self.assertEqual(coordinator.values()["stored_sessions"], 258)
+        self.assertIsNone(coordinator.values()["battery"])
+        self.assertEqual(self.reloads, ["entry1"])
+
+    async def test_rev_smart_store_has_no_new_key(self) -> None:
+        self.h.entry.unique_id = rev_layout("060102")[2:10].hex().upper()
+        coordinator = await self.setup_entry()
+        self.astor_advert(coordinator, raw=rev_layout("060102", flags=1))
+        self.assertEqual(coordinator.state.hw_model, "060102")
+        self.assertNotIn("astor_seen", coordinator.state.to_store())
+        self.assertEqual(self.h.entry.data, {"address": BRUSH_ADDRESS})

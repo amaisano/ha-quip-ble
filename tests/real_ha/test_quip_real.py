@@ -154,7 +154,7 @@ async def test_identical_payload_still_starts_armed_sync(hass, bt):
 
 
 async def test_older_smart_brush_reloads_to_two_sensors(hass, bt, hass_storage):
-    """The first advert identifies the model; the misread entities go away."""
+    """The first advert clears the made-up values; the second session removes the entities."""
     brush_id = bytes(range(8))
     entry = MockConfigEntry(domain=DOMAIN, unique_id=brush_id.hex().upper(), data={"address": BRUSH_ADDRESS},
                             title="quip Smart 0607")
@@ -173,6 +173,10 @@ async def test_older_smart_brush_reloads_to_two_sensors(hass, bt, hass_storage):
             raw = bytes(2) + brush_id + bytes(6) + runs.to_bytes(2, "big")
             async_get_advertisement_callback(hass)(info(raw=raw))
             await settle(hass)
+            if runs == 330:
+                assert entry.runtime_data is first
+                assert first.state.battery_percent is None and first.state.stored_run_count == 330
+                assert len(er.async_entries_for_config_entry(reg, entry.entry_id)) == 24
         assert entry.state is ConfigEntryState.LOADED
         assert entry.runtime_data is not first
         ents = {e.unique_id.partition("-")[2]: e.entity_id for e in er.async_entries_for_config_entry(reg, entry.entry_id)}
@@ -212,3 +216,21 @@ async def test_older_brush_reloads_once_while_the_store_cannot_write(hass, bt):
         assert setups == 2
         assert len(er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)) == 2
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_unlisted_hardware_keeps_its_entities(hass, bt, hass_storage):
+    """A Rev Smart layout with another tuple and an address starting 00 also fits the older layout."""
+    raw = bytes.fromhex("0000bbccddee01" "060103" "020604" "000003" "2f" "00")
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=raw[2:10].hex().upper(), data={"address": BRUSH_ADDRESS},
+                            title="quip Smart EE01")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    first = entry.runtime_data
+    for frame in (raw, raw[:-1] + b"\x01", raw):
+        async_get_advertisement_callback(hass)(info(raw=frame))
+        await settle(hass)
+    state = first.state
+    assert (state.hw_model, state.battery_percent, state.activations, state.firmware_version) == ("060103", 47, 3, "2.6.4")
+    assert entry.runtime_data is first
+    assert len(er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)) == 24
+    await hass.config_entries.async_unload(entry.entry_id)

@@ -134,7 +134,7 @@ class QuipCoordinator:
         """Restore the state from the Store. Never touches the radio."""
         self.state = QuipState.from_store(await self.store.async_load())
         if self.is_astor and self.state.hw_model != ASTOR_HW_MODEL:
-            # The Store write after the first astor advert was lost.
+            # The Store write after an astor advert was lost.
             self.state.set_astor()
 
     def _data_to_store(self) -> dict[str, Any]:
@@ -292,9 +292,10 @@ class QuipCoordinator:
         adv = decode_manufacturer_data(service_info.manufacturer_data)
         if adv is None or adv.brush_uuid != self.unique_id:
             return
-        if self.is_astor and not isinstance(adv, AstorAdvertisement):
-            # The ID covers the hardware bytes, so this is no other brush.
-            # Reading it as a Rev Smart advert would make values up.
+        adv, settles_astor = self.state.read_advertisement(
+            service_info.manufacturer_data, is_astor=self.is_astor
+        )
+        if adv is None:
             return
         if service_info.address != self.address:
             # The brush was heard under a new address. Keep the entry current
@@ -316,7 +317,7 @@ class QuipCoordinator:
         self.async_update_listeners()
         self.store.async_delay_save(self._data_to_store, ADVERT_SAVE_DELAY_SECONDS)
 
-        if isinstance(adv, AstorAdvertisement) and not self.is_astor:
+        if settles_astor:
             # The entities were set up before the model was known. Set up again
             # with the ones it has. The entry data keeps this to one reload.
             self.hass.config_entries.async_update_entry(
