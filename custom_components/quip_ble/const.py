@@ -89,11 +89,19 @@ KEY_LAST_SESSION_QUALIFYING = "last_session_qualifying"
 # Button keys.
 KEY_SYNC = "sync"
 
-# Model names for hardware tuples documented in docs/02 section 2.
-HW_MODEL_NAMES = {"060102": "Rev Smart"}
+# The older Nordic nRF52 "astor" brush broadcasts no hardware tuple, so it is
+# keyed by this sentinel. It is not six hex digits, so no 3-byte tuple can
+# equal it and the astor advert decoder's reject check stays sound.
+ASTOR_HW_MODEL = "astor"
+# Model names for hardware tuples documented in docs/02 section 2, plus the
+# older astor brush.
+HW_MODEL_NAMES = {"060102": "Rev Smart", ASTOR_HW_MODEL: "Smart (older)"}
 # Hardware tuples whose GATT protocol docs/02 verified. Other quip hardware
-# gets the passive values only and is never connected to.
+# gets the passive values only and is never connected to. astor stays out: its
+# commands differ and it wants a password first.
 VERIFIED_SYNC_HW_MODELS = frozenset({"060102"})
+# All an astor advert can fill in. Its other entities are not created.
+ASTOR_ENTITY_KEYS = frozenset({KEY_STORED_SESSIONS, KEY_RSSI})
 # Home Assistant calls back only when an advert's payload changes. Every
 # CACHE_CHECK_SECONDS the coordinator re-reads Home Assistant's advert cache
 # (memory only), so a repeated payload still refreshes RSSI and can start an

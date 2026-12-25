@@ -156,7 +156,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up the sensors. They restore from the Store without connecting."""
     coordinator = entry.runtime_data
-    async_add_entities(QuipSensor(coordinator, d) for d in SENSOR_DESCRIPTIONS)
+    async_add_entities(
+        QuipSensor(coordinator, d)
+        for d in SENSOR_DESCRIPTIONS
+        if coordinator.supports_entity(d.key)
+    )
 
 
 class QuipSensor(QuipEntity, SensorEntity):

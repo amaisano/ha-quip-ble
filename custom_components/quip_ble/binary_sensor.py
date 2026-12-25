@@ -25,7 +25,8 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the qualifying session binary sensor."""
-    async_add_entities([QuipQualifyingSensor(entry.runtime_data, QUALIFYING_DESCRIPTION)])
+    if entry.runtime_data.supports_entity(KEY_LAST_SESSION_QUALIFYING):
+        async_add_entities([QuipQualifyingSensor(entry.runtime_data, QUALIFYING_DESCRIPTION)])
 
 
 class QuipQualifyingSensor(QuipEntity, BinarySensorEntity):

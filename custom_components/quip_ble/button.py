@@ -29,7 +29,8 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the Sync button."""
-    async_add_entities([QuipSyncButton(entry.runtime_data, SYNC_DESCRIPTION)])
+    if entry.runtime_data.supports_entity(KEY_SYNC):
+        async_add_entities([QuipSyncButton(entry.runtime_data, SYNC_DESCRIPTION)])
 
 
 class QuipSyncButton(QuipEntity, ButtonEntity):

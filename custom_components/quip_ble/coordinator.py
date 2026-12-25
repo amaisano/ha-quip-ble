@@ -31,13 +31,16 @@ from homeassistant.components.bluetooth import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .astor import AstorAdvertisement
 from .const import (
+    ASTOR_ENTITY_KEYS,
+    ASTOR_HW_MODEL,
     AWAKE_MAX_AGE_SECONDS,
     CACHE_CHECK_SECONDS,
     CONF_ADDRESS,
@@ -249,6 +252,18 @@ class QuipCoordinator:
         """True only for hardware whose GATT protocol docs/02 verified."""
         return self.state.hw_model in VERIFIED_SYNC_HW_MODELS
 
+    def supports_entity(self, key: str) -> bool:
+        """False for an entity this brush model can never fill in."""
+        return self.state.hw_model != ASTOR_HW_MODEL or key in ASTOR_ENTITY_KEYS
+
+    @callback
+    def async_remove_unsupported_entities(self) -> None:
+        """Drop registry entries made before the brush model was known."""
+        registry = er.async_get(self.hass)
+        for entity in er.async_entries_for_config_entry(registry, self.entry.entry_id):
+            if not self.supports_entity(entity.unique_id.removeprefix(f"{self.unique_id}-")):
+                registry.async_remove(entity.entity_id)
+
     @property
     def sync_running(self) -> bool:
         return self._sync_lock.locked() or (
@@ -271,7 +286,12 @@ class QuipCoordinator:
                 self.entry, data={**self.entry.data, CONF_ADDRESS: service_info.address}
             )
         before = (self.state.hw_model, self.state.firmware_version)
-        self.state.apply_advertisement(adv, hw_model_hex(service_info.manufacturer_data))
+        if isinstance(adv, AstorAdvertisement):
+            self.state.apply_astor_advertisement(adv)
+        else:
+            self.state.apply_advertisement(
+                adv, hw_model_hex(service_info.manufacturer_data)
+            )
         if (self.state.hw_model, self.state.firmware_version) != before:
             self._async_update_device()
         self.rssi = service_info.rssi
@@ -279,6 +299,10 @@ class QuipCoordinator:
         self.async_update_listeners()
         self.store.async_delay_save(self._data_to_store, ADVERT_SAVE_DELAY_SECONDS)
 
+        if self.state.hw_model == ASTOR_HW_MODEL and before[0] != ASTOR_HW_MODEL:
+            # The entities were set up before the model was known. Set up again
+            # with the ones it has. The stored model keeps this to one reload.
+            self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
         if not self.sync_supported:
             return
         now = bluetooth.MONOTONIC_TIME()

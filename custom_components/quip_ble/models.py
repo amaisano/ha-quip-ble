@@ -11,7 +11,10 @@ import dataclasses
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any
 
+from .astor import AstorAdvertisement
+from .astor import decode_advertisement as decode_astor_advertisement
 from .const import (
+    ASTOR_HW_MODEL,
     DAY_SUMMARY_RETENTION_DAYS,
     HISTORY_SIZE,
     HW_MODEL_NAMES,
@@ -44,12 +47,36 @@ from .parser import QUIP_COMPANY_ID, QuipAdvertisement, QuipBrushRun, decode_adv
 
 def decode_manufacturer_data(
     manufacturer_data: Mapping[int, bytes],
-) -> QuipAdvertisement | None:
-    """Decode the 0x07F8 entry of an advert, or return None."""
+) -> QuipAdvertisement | AstorAdvertisement | None:
+    """Decode the 0x07F8 entry of an advert, or return None.
+
+    The older astor brush and the Rev Smart share the company ID but use
+    different advert layouts. astor is tried first because its decoder is the
+    stricter match (fixed length, 00 00 prefix, and a non-Rev hardware tuple);
+    anything it declines falls through to the Rev Smart decoder.
+    """
     raw = manufacturer_data.get(QUIP_COMPANY_ID)
     if raw is None:
         return None
-    return decode_advertisement(QUIP_COMPANY_ID, bytes(raw))
+    payload = bytes(raw)
+    astor = decode_astor_advertisement(QUIP_COMPANY_ID, payload)
+    if astor is not None:
+        return astor
+    return decode_advertisement(QUIP_COMPANY_ID, payload)
+
+
+def hw_model_id(
+    manufacturer_data: Mapping[int, bytes],
+    adv: QuipAdvertisement | AstorAdvertisement,
+) -> str | None:
+    """Return the model id for a decoded advert.
+
+    astor carries no hardware tuple, so it maps to the sentinel; the Rev Smart
+    keeps its docs/02 bytes-7..9 tuple.
+    """
+    if isinstance(adv, AstorAdvertisement):
+        return ASTOR_HW_MODEL
+    return hw_model_hex(manufacturer_data)
 
 
 def hw_model_hex(manufacturer_data: Mapping[int, bytes]) -> str | None:
@@ -67,9 +94,19 @@ def model_name(hw_hex: str | None) -> str:
     return "Smart"
 
 
-def brush_title(adv: QuipAdvertisement, hw_hex: str | None) -> str:
-    """Return a short title such as 'quip Rev Smart EEFF'."""
-    return f"quip {model_name(hw_hex)} {adv.mac_prefix_hex[-4:]}"
+def brush_title(
+    adv: QuipAdvertisement | AstorAdvertisement, hw_hex: str | None
+) -> str:
+    """Return a short title such as 'quip Rev Smart EEFF'.
+
+    astor adverts have no MAC in them, so the last four hex of the brush UUID
+    stand in as the short tail.
+    """
+    if isinstance(adv, AstorAdvertisement):
+        short = adv.brush_uuid[-4:]
+    else:
+        short = adv.mac_prefix_hex[-4:]
+    return f"quip {model_name(hw_hex)} {short}"
 
 
 def zone_coverage(seconds: int) -> int:
@@ -258,6 +295,18 @@ class QuipState:
             self.firmware_version = adv.firmware_version
         if hw_hex:
             self.hw_model = hw_hex
+
+    def apply_astor_advertisement(self, adv: AstorAdvertisement) -> None:
+        """Take the one passive value the older astor brush broadcasts.
+
+        Earlier releases read these adverts as Rev Smart ones and stored a
+        made-up battery level, activation count and firmware. Clear those.
+        """
+        self.stored_run_count = adv.total_runs
+        self.battery_percent = None
+        self.activations = None
+        self.firmware_version = None
+        self.hw_model = ASTOR_HW_MODEL
 
     def apply_sync(
         self,

@@ -28,6 +28,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: QuipConfigEntry) -> None
     store: Store = Store(hass, STORAGE_VERSION, store_key(entry.entry_id))
     coordinator = QuipCoordinator(hass, entry, store)
     await coordinator.async_load()
+    coordinator.async_remove_unsupported_entities()
     entry.runtime_data = coordinator
     # get_sessions reads the Store only, never the brush.
     async_setup_services(hass)
